@@ -20,6 +20,9 @@ from babi.user_data import xdg_config
 from babi.user_data import xdg_data
 
 
+_MAX_LINE_LENGTH = 10000
+
+
 class FileSyntax:
     include_edge = False
 
@@ -106,7 +109,12 @@ class FileSyntax:
             state = self._states[-1]
 
         for i in range(len(self._states), idx):
-            state, regions = self._hl(state, lines[i], i == 0)
+            # Skip expensive tokenization and caching of very long lines.
+            # Resume from the last known grammar state on the next line.
+            if len(lines[i]) > _MAX_LINE_LENGTH:
+                regions = ()
+            else:
+                state, regions = self._hl(state, lines[i], i == 0)
             self._states.append(state)
             self.regions.append(regions)
 

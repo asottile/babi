@@ -169,3 +169,24 @@ def test_syntax_highlight_cache_first_line(stdscr, make_grammars):
             (HL(0, 3, curses.A_BOLD | 2 << 8),),
             (),
         ]
+
+
+def test_syntax_skips_long_lines_and_resumes(stdscr, make_grammars):
+    with FakeCurses.patch(n_colors=256, can_change_color=False):
+        grammars = make_grammars({
+            'scopeName': 'source.demo',
+            'fileTypes': ['demo'],
+            'patterns': [{'match': 'int', 'name': 'keyword'}],
+        })
+        syntax = Syntax(grammars, THEME, ColorManager.make())
+        syntax._init_screen(stdscr)
+        file_hl = syntax.file_highlighter('foo.demo', '')
+        buf = Buf(['int' + ' ' * 9997, 'int' + ' ' * 9998, 'int'])
+        file_hl.register_callbacks(buf)
+        file_hl.highlight_until(buf, 3)
+        expected = (HL(0, 3, curses.A_BOLD | 2 << 8),)
+        assert file_hl.regions == [expected, (), expected]
+
+        buf[1] = 'int'
+        file_hl.highlight_until(buf, 3)
+        assert file_hl.regions == [expected, expected, expected]
